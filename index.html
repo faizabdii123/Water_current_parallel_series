@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class 7: Water Flow Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #fdfbf7;
+            font-family: 'Patrick Hand', cursive;
+            overflow: hidden;
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            transition: all 0.5s ease;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 75vw;
+            height: 95vh;
+            background: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            border: 2px solid #e5e7eb;
+            margin-right: 20px;
+            transition: width 0.5s ease, margin 0.5s ease;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        /* Fullscreen state */
+        body.fullscreen-mode #canvas-container {
+            width: 98vw;
+            margin-right: 0;
+        }
+
+        body.fullscreen-mode #ui-panel {
+            display: none;
+        }
+        
+        body.fullscreen-mode #show-controls-btn {
+            display: block;
+        }
+
+        /* UI Panel Styling */
+        #ui-panel {
+            width: 25vw;
+            min-width: 300px;
+            height: 95vh;
+            background: #fff;
+            padding: 25px;
+            box-sizing: border-box;
+            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* Hide Button inside Panel */
+        #hide-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: transparent;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #9ca3af;
+            width: auto;
+            padding: 5px;
+            box-shadow: none;
+        }
+        
+        #hide-btn:hover {
+            color: #4b5563;
+            transform: scale(1.1);
+            background: transparent;
+            box-shadow: none;
+        }
+
+        /* Show Button (Floating) */
+        #show-controls-btn {
+            display: none;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        #show-controls-btn:hover {
+            transform: scale(1.05);
+            background: #2563eb;
+        }
+
+        h2 {
+            margin-top: 10px;
+            color: #111827;
+            text-align: center;
+            border-bottom: 2px dashed #e5e7eb;
+            padding-bottom: 15px;
+            font-size: 1.8rem;
+            letter-spacing: 0.5px;
+        }
+
+        .control-group {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            transition: transform 0.2s;
+        }
+        
+        .control-group:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 12px;
+            font-size: 1.2em;
+            color: #374151;
+        }
+
+        button.action-btn {
+            width: 100%;
+            padding: 14px 20px;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.3em;
+            cursor: pointer;
+            border: none;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(37, 99, 235, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        button.action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(37, 99, 235, 0.4);
+            filter: brightness(1.05);
+        }
+
+        button.action-btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3);
+        }
+
+        button.action-btn.active {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 6px rgba(220, 38, 38, 0.3);
+        }
+        
+        button.action-btn.active:hover {
+            box-shadow: 0 8px 15px rgba(220, 38, 38, 0.4);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            appearance: none;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background .15s ease-in-out;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #2563eb;
+            transform: scale(1.1);
+        }
+
+        .attribution {
+            margin-top: auto;
+            text-align: center;
+            font-size: 1.1em;
+            color: #6b7280;
+            border-top: 2px dashed #e5e7eb;
+            padding-top: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Floating Button to Show Controls -->
+<button id="show-controls-btn" onclick="toggleFullscreen()">⚙️ Show Controls</button>
+
+<div id="canvas-container">
+    <canvas id="diagramCanvas"></canvas>
+</div>
+
+<div id="ui-panel">
+    <button id="hide-btn" onclick="toggleFullscreen()" title="Hide Controls">✖</button>
+    <h2>Manual Controls</h2>
+    
+    <div class="control-group">
+        <label>Experiment 1: Single Pipe</label>
+        <button id="btn-tap1" class="action-btn" onclick="toggleTap(1)">Turn Tap ON</button>
+    </div>
+
+    <div class="control-group">
+        <label>Experiment 2: Split Pipe</label>
+        <button id="btn-tap2" class="action-btn" onclick="toggleTap(2)">Turn Tap ON</button>
+    </div>
+
+    <div class="control-group">
+        <label>Water Pressure (Speed)</label>
+        <input type="range" id="speedControl" min="1" max="15" value="6">
+    </div>
+
+    <div class="attribution">
+        Created by Faiz Sir
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('diagramCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // State
+    let tap1Active = false;
+    let tap2Active = false;
+    let particles = [];
+    let speedMultiplier = 6;
+    let isFullscreen = false;
+    
+    // Configuration
+    const pipeColor = '#333';
+    const tapColor = '#4b5563';
+    const waterColor = 'rgba(59, 130, 246, 0.8)';
+    
+    // DOM Elements
+    const btnTap1 = document.getElementById('btn-tap1');
+    const btnTap2 = document.getElementById('btn-tap2');
+    const speedInput = document.getElementById('speedControl');
+
+    speedInput.addEventListener('input', (e) => {
+        speedMultiplier = parseInt(e.target.value);
+    });
+
+    function toggleFullscreen() {
+        document.body.classList.toggle('fullscreen-mode');
+        isFullscreen = !isFullscreen;
+        
+        // Wait for CSS transition to finish then resize canvas
+        setTimeout(resize, 510);
+    }
+
+    function toggleTap(id) {
+        if (id === 1) {
+            tap1Active = !tap1Active;
+            btnTap1.textContent = tap1Active ? "Turn Tap OFF" : "Turn Tap ON";
+            btnTap1.classList.toggle('active');
+        } else {
+            tap2Active = !tap2Active;
+            btnTap2.textContent = tap2Active ? "Turn Tap OFF" : "Turn Tap ON";
+            btnTap2.classList.toggle('active');
+        }
+    }
+    
+    // Resize handling
+    let width, height;
+    function resize() {
+        const container = document.getElementById('canvas-container');
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+        width = canvas.width;
+        height = canvas.height;
+    }
+    window.addEventListener('resize', resize);
+    // Initial resize
+    setTimeout(resize, 100);
+
+    // --- Particle System ---
+    class Particle {
+        constructor(scenario, x, y) {
+            this.scenario = scenario; // 1 or 2
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.size = 3 + Math.random() * 3;
+            this.life = 1.0;
+            this.phase = 'drop'; // drop, flow, split
+            
+            // Random variation to look natural
+            this.x += (Math.random() - 0.5) * 10;
+        }
+
+        update() {
+            // Speed factor
+            const s = speedMultiplier * 0.8;
+
+            if (this.scenario === 1) {
+                // --- SCENE 1 LOGIC ---
+                const pipeY = height * 0.25;
+                const turnY = pipeY; 
+
+                if (this.phase === 'drop') {
+                    this.vy += 0.5; // Gravity
+                    if (this.y >= turnY - 10) {
+                        this.y = turnY - 10 + (Math.random() * 20); // Distribute in pipe
+                        this.phase = 'flow';
+                        this.vy = 0;
+                        this.vx = s + Math.random();
+                    }
+                } else if (this.phase === 'flow') {
+                    this.x += this.vx;
+                }
+            } else {
+                // --- SCENE 2 LOGIC ---
+                const pipeY = height * 0.75;
+                const splitX = width * 0.15 + (width * 0.6) * 0.3; // Split point
+
+                if (this.phase === 'drop') {
+                    this.vy += 0.5;
+                    if (this.y >= pipeY - 10) {
+                        this.y = pipeY - 10 + (Math.random() * 20);
+                        this.phase = 'flow';
+                        this.vy = 0;
+                        this.vx = s + Math.random();
+                    }
+                } else if (this.phase === 'flow') {
+                    this.x += this.vx;
+                    if (this.x >= splitX) {
+                        this.phase = 'split';
+                        // Decide branch
+                        this.branch = Math.random() > 0.5 ? 'up' : 'down';
+                        this.targetY = this.branch === 'up' ? pipeY - 40 : pipeY + 40;
+                    }
+                } else if (this.phase === 'split') {
+                    // Move diagonally towards branch
+                    const dy = this.targetY - this.y;
+                    this.x += this.vx;
+                    this.y += dy * 0.1; // Ease into branch
+                    
+                    if (Math.abs(dy) < 5) {
+                         this.phase = 'branch-flow';
+                    }
+                } else if (this.phase === 'branch-flow') {
+                    this.x += this.vx;
+                }
+            }
+
+            this.y += this.vy;
+
+            // Remove if out of bounds
+            if (this.x > width + 50 || this.y > height + 50) {
+                this.life = 0;
+            }
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.fillStyle = waterColor;
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Trail effect
+            ctx.beginPath();
+            ctx.strokeStyle = waterColor;
+            ctx.lineWidth = this.size / 2;
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x - (this.vx * 3), this.y - (this.vy * 3));
+            ctx.stroke();
+        }
+    }
+
+    // --- Drawing Helpers (Hand Drawn) ---
+
+    function drawRoughLine(x1, y1, x2, y2, color = '#000', lineWidth = 2) {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        const midX = (x1 + x2) / 2 + (Math.random() - 0.5) * 2;
+        const midY = (y1 + y2) / 2 + (Math.random() - 0.5) * 2;
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(midX, midY, x2, y2);
+        ctx.stroke();
+    }
+
+    function drawTap(x, y, scale = 1) {
+        const w = 40 * scale;
+        const h = 60 * scale;
+        
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = tapColor;
+        
+        // Vertical neck
+        drawRoughLine(x, y-h, x, y, tapColor, 3);
+        drawRoughLine(x+w, y-h, x+w, y, tapColor, 3);
+        
+        // Spout
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x, y+w, x-w/2, y+w);
+        ctx.moveTo(x+w, y);
+        ctx.quadraticCurveTo(x+w, y+w*1.5, x-w/2, y+w*1.5);
+        ctx.stroke();
+
+        // Handle
+        drawRoughLine(x-20*scale, y-h, x+60*scale, y-h, tapColor, 4);
+        
+        return { nozzleX: x - w/2, nozzleY: y + w*1.5 };
+    }
+
+    // --- Main Loop ---
+
+    function drawStaticScene() {
+        const topCenterY = height * 0.25;
+        const bottomCenterY = height * 0.75;
+        const pipeLen = width * 0.6;
+        const startX = width * 0.15;
+        const pipeHeight = 50;
+
+        // --- SCENE 1 (Static) ---
+        const tap1 = drawTap(startX, topCenterY - 50, 0.8);
+        
+        // Connection
+        drawRoughLine(tap1.nozzleX - 10, tap1.nozzleY, tap1.nozzleX - 10, topCenterY - pipeHeight/2, pipeColor, 2);
+        drawRoughLine(tap1.nozzleX + 10, tap1.nozzleY, tap1.nozzleX + 10, topCenterY - pipeHeight/2, pipeColor, 2);
+        
+        // Pipe
+        drawRoughLine(startX, topCenterY - pipeHeight/2, startX + pipeLen, topCenterY - pipeHeight/2, pipeColor, 3);
+        drawRoughLine(startX, topCenterY + pipeHeight/2, startX + pipeLen, topCenterY + pipeHeight/2, pipeColor, 3);
+
+        ctx.fillStyle = '#000';
+        ctx.font = '24px "Patrick Hand"';
+        ctx.textAlign = 'center';
+        ctx.fillText("Single Pipe = Full Water Flow", width/2, topCenterY + 70);
+
+        // --- SCENE 2 (Static) ---
+        const tap2 = drawTap(startX, bottomCenterY - 50, 0.8);
+        const splitX = startX + pipeLen * 0.3;
+        const branchOffset = 40;
+        const branchHeight = 25;
+        const endX = startX + pipeLen;
+
+        // Connection
+        drawRoughLine(tap2.nozzleX - 10, tap2.nozzleY, tap2.nozzleX - 10, bottomCenterY - pipeHeight/2, pipeColor, 2);
+        drawRoughLine(tap2.nozzleX + 10, tap2.nozzleY, tap2.nozzleX + 10, bottomCenterY - pipeHeight/2, pipeColor, 2);
+
+        // Main Pipe Segment
+        drawRoughLine(startX, bottomCenterY - pipeHeight/2, splitX, bottomCenterY - pipeHeight/2, pipeColor, 3);
+        drawRoughLine(startX, bottomCenterY + pipeHeight/2, splitX, bottomCenterY + pipeHeight/2, pipeColor, 3);
+
+        // Branches
+        // Top
+        drawRoughLine(splitX, bottomCenterY - pipeHeight/2, splitX + 50, bottomCenterY - branchOffset - branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX, bottomCenterY, splitX + 50, bottomCenterY - branchOffset + branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX + 50, bottomCenterY - branchOffset - branchHeight/2, endX, bottomCenterY - branchOffset - branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX + 50, bottomCenterY - branchOffset + branchHeight/2, endX, bottomCenterY - branchOffset + branchHeight/2, pipeColor, 3);
+
+        // Bottom
+        drawRoughLine(splitX, bottomCenterY + pipeHeight/2, splitX + 50, bottomCenterY + branchOffset + branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX, bottomCenterY, splitX + 50, bottomCenterY + branchOffset - branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX + 50, bottomCenterY + branchOffset + branchHeight/2, endX, bottomCenterY + branchOffset + branchHeight/2, pipeColor, 3);
+        drawRoughLine(splitX + 50, bottomCenterY + branchOffset - branchHeight/2, endX, bottomCenterY + branchOffset - branchHeight/2, pipeColor, 3);
+
+        ctx.fillText("Two Pipes = Water Flow Gets Divided", width/2, bottomCenterY + 100);
+
+        // Divider
+        ctx.setLineDash([10, 10]);
+        drawRoughLine(50, height/2, width-50, height/2, '#ccc', 1);
+        ctx.setLineDash([]);
+
+        return { tap1, tap2 };
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, width, height);
+        
+        // Draw the background structure
+        const locs = drawStaticScene();
+
+        // Spawn Particles
+        if (tap1Active) {
+            // Spawn rate based on speed
+            for(let i=0; i<speedMultiplier/2; i++) {
+                particles.push(new Particle(1, locs.tap1.nozzleX, locs.tap1.nozzleY));
+            }
+        }
+        if (tap2Active) {
+            for(let i=0; i<speedMultiplier/2; i++) {
+                particles.push(new Particle(2, locs.tap2.nozzleX, locs.tap2.nozzleY));
+            }
+        }
+
+        // Update and Draw Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update();
+            particles[i].draw();
+            if (particles[i].life <= 0) {
+                particles.splice(i, 1);
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    animate();
+
+</script>
+</body>
+</html>
+
+
